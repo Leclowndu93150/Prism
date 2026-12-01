@@ -520,7 +520,7 @@ class PrismProjectPlugin : Plugin<Project> {
                         ?: rootProject.findProject(":$depModuleName:$mcVersion")
                         ?: continue
 
-                    val depOutput = depCommon.tasks.named("compileJava").map { it.outputs.files }
+                    val depOutput = depCommon.tasks.named("jar").map { it.outputs.files }
 
                     val isSingleLoader = versionConfig.loaders.size == 1
                             && rootProject.findProject(":$moduleName:$mcVersion:common") == null
@@ -559,6 +559,10 @@ class PrismProjectPlugin : Plugin<Project> {
             ?: rootProject.findProject(":$depModuleName:$mcVersion")
                 ?.takeIf { rootProject.findProject(":$depModuleName:$mcVersion:common") == null }
         val neoForge = loaderProject.extensions.findByType(NeoForgeExtension::class.java)
+        if (depLoaderProject != null && loaderProject.extensions.findByName("loom") != null) {
+            loaderProject.dependencies.add("runtimeOnly", loaderProject.files(depLoaderProject.tasks.named("jar").map { it.outputs.files }))
+            return
+        }
         if (depLoaderProject == null || neoForge == null) {
             loaderProject.dependencies.add("runtimeOnly", loaderProject.files(depOutput))
             return

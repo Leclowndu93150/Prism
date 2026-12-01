@@ -17,8 +17,7 @@ object RunApplicator {
     ) {
         if (runsBlock.runs.isEmpty()) return
 
-        val runsMethod = loom.javaClass.methods.first { it.name == "runs" && it.parameterCount == 1 }
-        runsMethod.invoke(loom, org.gradle.api.Action<Any> { runs ->
+        invoke(loom, "runs", org.gradle.api.Action<Any> { runs ->
             for (runConfig in runsBlock.runs) {
                 val container = runs as org.gradle.api.NamedDomainObjectContainer<*>
                 container.create(runConfig.name) { run ->
@@ -40,6 +39,9 @@ object RunApplicator {
                         invoke(run, "programArg", "--username=$it")
                     }
 
+                    for ((key, value) in runConfig.systemProperties) {
+                        invoke(run, "property", key, value)
+                    }
                     for (arg in runConfig.jvmArgs) {
                         invoke(run, "vmArg", arg)
                     }
@@ -116,7 +118,10 @@ object RunApplicator {
     }
 
     private fun invoke(obj: Any, name: String, vararg args: Any?) {
-        val method = obj.javaClass.methods.first { it.name == name && it.parameterCount == args.size }
+        val method = obj.javaClass.methods.first { it.name == name && it.parameterCount == args.size && accepts(it.parameterTypes, args) }
         method.invoke(obj, *args)
     }
+
+    private fun accepts(types: Array<Class<*>>, args: Array<out Any?>): Boolean =
+        types.indices.all { i -> args[i] == null || types[i].kotlin.javaObjectType.isInstance(args[i]) }
 }
